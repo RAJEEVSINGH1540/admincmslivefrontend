@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@theme {
+  --color-redrose-50: #fff1f2;
+  --color-redrose-100: #ffe4e6;
+  --color-redrose-200: #fecdd3;
+  --color-redrose-300: #fda4af;
+  --color-redrose-400: #fb7185;
+  --color-redrose-500: #f43f5e;
+  --color-redrose-600: #e11d48;
+  --color-redrose-700: #be123c;
+  --color-redrose-800: #9f1239;
+  --color-redrose-900: #881337;
+  --color-brand-sky: #0284c7;
+  --color-brand-amber: #d97706;
+  --font-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-heading: 'Georgia', 'Times New Roman', serif;
+}
+
+*,
+*::before,
+*::after {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+/* Remove default select appearance for consistent cross-browser dropdown */
+select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+/* Smooth image transitions for crawler */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
