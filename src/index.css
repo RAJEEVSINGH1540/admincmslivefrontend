@@ -39,3 +39,14 @@ select {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* Add to your index.css after existing styles */
+
+/* Hide scrollbar for era timeline horizontal scroll */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
