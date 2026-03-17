@@ -1,32 +1,58 @@
 // src/components/vendor/VendorPage.jsx
-import { useState } from 'react'
-import VendorLoginPage from './VendorLoginPage'
-import VendorRegisterPage from './VendorRegisterPage'
-import VendorForgotPasswordPage from './VendorForgotPasswordPage'
+import React, { useState } from 'react'
+import { useVendorAuth } from '../../context/VendorAuthContext'
+import VendorLogin from './VendorLogin'
+import VendorRegistrationForm from './VendorRegistrationForm'
+import VendorProfileCard from './VendorProfileCard'
 
 const VendorPage = () => {
-  const [view, setView] = useState('login')
+  const { vendor, isAuthenticated, loading, logout } = useVendorAuth()
+  const [showRegister, setShowRegister] = useState(false)
 
-  return (
-    <section id="vendor" className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
-      {view === 'login' && (
-        <VendorLoginPage
-          onSwitchToRegister={() => setView('register')}
-          onSwitchToForgot={() => setView('forgot')}
-        />
-      )}
-      {view === 'register' && (
-        <VendorRegisterPage
-          onSwitchToLogin={() => setView('login')}
-        />
-      )}
-      {view === 'forgot' && (
-        <VendorForgotPasswordPage
-          onSwitchToLogin={() => setView('login')}
-        />
-      )}
-    </section>
-  )
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-gray-300 border-t-red-600 rounded-full animate-spin" />
+      </div>
+    )
+  }
+
+  // If logged in, show profile
+  if (isAuthenticated && vendor) {
+    const vendorData = {
+      name: vendor.name,
+      email: vendor.email,
+      isVerified: vendor.verificationStatus === 'VERIFIED' || vendor.isEmailVerified,
+      details: [
+        { label: "Organisation", value: vendor.organisation || '—' },
+        { label: "Designation", value: vendor.designation || '—' },
+        { label: "Phone", value: vendor.phoneNumber || '—' },
+        { label: "Licence Number", value: vendor.licenseNumber || '—' },
+        // Include additional fields
+        ...(vendor.additionalFields
+          ? Object.entries(vendor.additionalFields).map(([key, value]) => ({
+              label: key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+              value: value || '—'
+            }))
+          : []
+        ),
+      ],
+    }
+
+    return (
+      <VendorProfileCard
+        vendorData={vendorData}
+        onLogout={() => logout(true)}
+      />
+    )
+  }
+
+  // Show login or register
+  if (showRegister) {
+    return <VendorRegistrationForm onSwitchToLogin={() => setShowRegister(false)} />
+  }
+
+  return <VendorLogin onSwitchToRegister={() => setShowRegister(true)} />
 }
 
 export default VendorPage

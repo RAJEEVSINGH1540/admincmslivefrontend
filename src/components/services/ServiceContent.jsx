@@ -52,7 +52,7 @@ const ServiceContent = ({
           </motion.h1>
 
           {/* PARAGRAPHS */}
-          <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-4">
             {paragraphs.map((text, index) => (
               <motion.p 
                 key={index}

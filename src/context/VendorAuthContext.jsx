@@ -1,6 +1,6 @@
 // src/context/VendorAuthContext.jsx
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
-import { vendorAuthApi } from '../api/vendorAuthApi'
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { getVendorProfile, vendorLogout as apiLogout, refreshVendorToken } from '../api/vendorApi'
 
 const VendorAuthContext = createContext(null)
 
@@ -11,119 +11,69 @@ export const useVendorAuth = () => {
 }
 
 export const VendorAuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null)
-  const [accessToken, setAccessToken] = useState(null)
-  const [refreshToken, setRefreshToken] = useState(null)
+  const [vendor, setVendor] = useState(null)
   const [loading, setLoading] = useState(true)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
 
-  // Load from localStorage on mount
-  useEffect(() => {
-    const storedToken = localStorage.getItem('vendor_access_token')
-    const storedRefresh = localStorage.getItem('vendor_refresh_token')
-    const storedUser = localStorage.getItem('vendor_user')
-
-    if (storedToken && storedUser) {
-      setAccessToken(storedToken)
-      setRefreshToken(storedRefresh)
-      setUser(JSON.parse(storedUser))
+  const loadProfile = useCallback(async () => {
+    const token = localStorage.getItem('vendorAccessToken')
+    if (!token) {
+      setLoading(false)
+      return
+    }
+    try {
+      const res = await getVendorProfile()
+      setVendor(res.data)
       setIsAuthenticated(true)
-    }
-    setLoading(false)
-  }, [])
-
-  const saveAuth = useCallback((authData) => {
-    const userData = {
-      id: authData.id,
-      name: authData.name,
-      email: authData.email,
-      organisation: authData.organisation,
-      designation: authData.designation,
-      phoneNumber: authData.phoneNumber,
-      licenseNumber: authData.licenseNumber,
-      role: authData.role,
-      isEmailVerified: authData.isEmailVerified,
-    }
-    setUser(userData)
-    setAccessToken(authData.accessToken)
-    setRefreshToken(authData.refreshToken)
-    setIsAuthenticated(true)
-
-    localStorage.setItem('vendor_access_token', authData.accessToken)
-    localStorage.setItem('vendor_refresh_token', authData.refreshToken)
-    localStorage.setItem('vendor_user', JSON.stringify(userData))
-  }, [])
-
-  const login = useCallback(async (email, password) => {
-    const data = await vendorAuthApi.login({ email, password })
-    saveAuth(data)
-    return data
-  }, [saveAuth])
-
-  const register = useCallback(async (formData) => {
-    const data = await vendorAuthApi.register(formData)
-    return data
-  }, [])
-
-  const logout = useCallback(async () => {
-    try {
-      if (accessToken) {
-        await vendorAuthApi.logout(accessToken)
+    } catch (err) {
+      // Try refresh token
+      const refreshToken = localStorage.getItem('vendorRefreshToken')
+      if (refreshToken) {
+        try {
+          const refreshRes = await refreshVendorToken(refreshToken)
+          localStorage.setItem('vendorAccessToken', refreshRes.data.accessToken)
+          localStorage.setItem('vendorRefreshToken', refreshRes.data.refreshToken)
+          const profileRes = await getVendorProfile()
+          setVendor(profileRes.data)
+          setIsAuthenticated(true)
+        } catch {
+          logout(false)
+        }
+      } else {
+        logout(false)
       }
-    } catch {
-      // Ignore logout errors
     } finally {
-      setUser(null)
-      setAccessToken(null)
-      setRefreshToken(null)
-      setIsAuthenticated(false)
-      localStorage.removeItem('vendor_access_token')
-      localStorage.removeItem('vendor_refresh_token')
-      localStorage.removeItem('vendor_user')
+      setLoading(false)
     }
-  }, [accessToken])
+  }, [])
 
-  const refreshAccessToken = useCallback(async () => {
-    if (!refreshToken) {
-      logout()
-      return null
-    }
-    try {
-      const data = await vendorAuthApi.refreshToken(refreshToken)
-      saveAuth(data)
-      return data.accessToken
-    } catch {
-      logout()
-      return null
-    }
-  }, [refreshToken, saveAuth, logout])
+  useEffect(() => {
+    loadProfile()
+  }, [loadProfile])
 
-  const fetchProfile = useCallback(async () => {
-    if (!accessToken) return null
-    try {
-      const profile = await vendorAuthApi.getProfile(accessToken)
-      setUser((prev) => ({ ...prev, ...profile }))
-      return profile
-    } catch {
-      return null
-    }
-  }, [accessToken])
+  const login = (authResponse) => {
+    localStorage.setItem('vendorAccessToken', authResponse.accessToken)
+    localStorage.setItem('vendorRefreshToken', authResponse.refreshToken)
+    setVendor(authResponse)
+    setIsAuthenticated(true)
+  }
 
-  const value = {
-    user,
-    accessToken,
-    refreshToken,
-    loading,
-    isAuthenticated,
-    login,
-    register,
-    logout,
-    refreshAccessToken,
-    fetchProfile,
+  const logout = async (callApi = true) => {
+    if (callApi) {
+      try {
+        await apiLogout()
+      } catch {
+        // ignore
+      }
+    }
+    localStorage.removeItem('vendorAccessToken')
+    localStorage.removeItem('vendorRefreshToken')
+    setVendor(null)
+    setIsAuthenticated(false)
   }
 
   return (
-    <VendorAuthContext.Provider value={value}>
+    <VendorAuthContext.Provider value={{ vendor, loading, isAuthenticated, login, logout, loadProfile }}>
       {children}
     </VendorAuthContext.Provider>
   )
